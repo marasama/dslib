@@ -29,3 +29,11 @@ path = "src/bin/scatter_plot.rs"
 [[bin]]
 name = "pair_plot"
 path = "src/bin/pair_plot.rs"
+
+[[bin]]
+name = "logreg_train"
+path = "src/bin/logreg_train.rs"
+
+[[bin]]
+name = "logreg_predict"
+path = "src/bin/logreg_predict.rs"
