@@ -191,6 +191,13 @@ fn scan_dimensions(mmap: &[u8]) -> Result<(usize, usize), CsvError> {
                 } else if b == b',' {
                     current_cols += 1;
                     i += 1;
+                } else if (b == b'\n' || b == b'\r')
+                    && row_count > 0
+                    && current_cols == 0
+                    && col_count > 1
+                {
+                    // Tamamen boş satır: atla
+                    i += if b == b'\r' { consume_crlf(mmap, i) } else { 1 };
                 } else if b == b'\n' || b == b'\r' {
                     current_cols += 1;
                     if row_count == 0 {
@@ -353,6 +360,11 @@ impl<'a, F: Float + Display> CsvBuilder<'a, F> {
         }
     }
 
+    /// Sıradaki hücre yeni bir satırın ilk hücresi mi?
+    fn at_row_start(&self) -> bool {
+        self.current_col == 0 && self.current_row_buffer.is_empty()
+    }
+
     fn push_field(&mut self, field: FieldRef<'a>) {
         if self.set_headers && self.headers.len() < self.col_count {
             self.headers.push(field.to_string_lossy());
@@ -509,6 +521,9 @@ pub fn parse_csv<'a, F: Float + Display>(
                 } else if b == b',' {
                     builder.push_field(FieldRef::Borrowed(&[]));
                     i += 1;
+                } else if (b == b'\n' || b == b'\r') && col_count > 1 && builder.at_row_start() {
+                    // Ön taramada sayılmayan boş satır
+                    i += if b == b'\r' { consume_crlf(mmap, i) } else { 1 };
                 } else if b == b'\n' {
                     builder.push_field(FieldRef::Borrowed(&[]));
                     i += 1;

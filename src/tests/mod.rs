@@ -15,12 +15,12 @@ mod csv_tests {
                 assert_eq!(v.len(), 400);
                 assert!(v.iter().all(|s| s.is_empty()));
             }
-            Column::Number(_) => panic!("Hogwarts House in test dataset should be Text, not Number!"),
+            Column::Number { .. } => panic!("Hogwarts House in test dataset should be Text, not Number!"),
         }
 
         // Arithmancy is numerical
         match &data.columns[6] {
-            Column::Number(v) => assert_eq!(v.len(), 400),
+            Column::Number { rows: v, .. } => assert_eq!(v.len(), 400),
             Column::Text(_) => panic!("Arithmancy should be Number!"),
         }
     }
@@ -39,7 +39,7 @@ mod csv_tests {
                 assert_eq!(v[0], "Ravenclaw");
                 assert_eq!(v[1], "Slytherin");
             }
-            Column::Number(_) => panic!("Hogwarts House in train dataset should be Text!"),
+            Column::Number { .. } => panic!("Hogwarts House in train dataset should be Text!"),
         }
     }
 
@@ -55,12 +55,24 @@ mod csv_tests {
             _ => panic!("Expected text"),
         }
         match &parsed.columns[1] {
-            Column::Number(v) => assert_eq!(v, &vec![95.5, 88.0]),
+            Column::Number { rows: v, .. } => assert_eq!(v, &vec![95.5, 88.0]),
             _ => panic!("Expected number"),
         }
         match &parsed.columns[2] {
             Column::Text(v) => assert_eq!(v, &vec!["He said \"Hello\"", "Normal note"]),
             _ => panic!("Expected text"),
+        }
+    }
+
+    #[test]
+    fn test_blank_lines_are_skipped() {
+        for csv in [&b"a,b\n1,2\n\n3,4\n\n"[..], &b"a,b\r\n1,2\r\n\r\n3,4\r\n\r\n"[..]] {
+            let parsed = csv_parser::parse_csv::<f64>(csv, true).unwrap();
+            assert_eq!(parsed.row_count, 2);
+            match &parsed.columns[1] {
+                Column::Number { rows, .. } => assert_eq!(rows, &vec![2.0, 4.0]),
+                _ => panic!("Expected number"),
+            }
         }
     }
 }
