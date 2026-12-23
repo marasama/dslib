@@ -1,28 +1,19 @@
-use dslr::dslib::csv_parser::{read_csv, Column, CsvData};
+use dslr::dslib::cli::{args, load_hogwarts};
+use dslr::dslib::csv_parser::{Column, CsvData};
 use eframe::egui;
 use egui_plot::{Bar, BarChart, Legend, Plot, PlotPoints, Points};
-use std::{collections::HashMap, env, process::exit};
+use std::collections::HashMap;
 
 fn main() -> eframe::Result<()> {
-    let arv: Vec<String> = env::args().collect();
-    let filename = if arv.len() > 1 {
-        &arv[1]
-    } else {
-        println!("Dosya bulunamadı!");
-        exit(1);
-    };
-    //let data = csv_parser::read_csv::<f64>("dataset_test.csv", true).unwrap();
-    //let a: f32 = arv[1].parse::<f32>().unwrap();
-    //println!("{:?}", data.columns);
-
-    let columns = read_csv(filename, true).unwrap();
+    let [path] = args("graph_gui dataset_train.csv");
+    let columns = load_hogwarts(&path);
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default(),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Zort",
+        "Pair Plot",
         native_options,
         Box::new(|_cc| Ok(Box::new(LogisticRegression::new(columns)))),
     )
@@ -84,8 +75,8 @@ impl<'a> LogisticRegression<'a> {
                 } else {
                     GridCellData::ScatterPlot(draw_scatter_plot(
                         &data,
-                        feat_row,
-                        feat_col,
+                        feat_col, // x ekseni: sütun başlığı
+                        feat_row, // y ekseni: satır başlığı
                         &categories,
                     ))
                 };
@@ -148,7 +139,9 @@ fn draw_histogram(
     }
     for (class, score) in h.iter().zip(v) {
         if let Some(v) = data.get_mut(class) {
-            v.push(score);
+            if !score.is_nan() {
+                v.push(score);
+            }
         } else {
             panic!("There is a unclassified category in data!");
         }
@@ -225,7 +218,7 @@ fn draw_scatter_plot<'a>(
             col_1
                 .iter()
                 .zip(col_2.iter().zip(classes.iter()))
-                .filter_map(|(a, (b, s))| if *s == *c { Some([*a, *b]) } else { None })
+                .filter_map(|(a, (b, s))| if *s == *c && !a.is_nan() && !b.is_nan() { Some([*a, *b]) } else { None })
                 .collect()
         })
         .collect()
@@ -236,7 +229,12 @@ impl<'a> eframe::App for LogisticRegression<'a> {
         egui::Panel::top("pair_plots")
             .resizable(false)
             .show(ui, |ctx| {
-                ctx.label("Pair Plot");
+                ctx.horizontal(|ui| {
+                    ui.label("Pair Plot");
+                    for (idx, house) in self.categories.iter().enumerate() {
+                        ui.colored_label(class_color(idx, 255), format!("■ {house}"));
+                    }
+                });
             });
         egui::Window::new("Inspect").show(ui, |window_ui| {
             window_ui.label(if self.selected_class_idx_1 == self.selected_class_idx_2 {
@@ -247,8 +245,8 @@ impl<'a> eframe::App for LogisticRegression<'a> {
             } else {
                 format!(
                     "Scatter Plot of ({} x {})",
-                    self.data.headers[self.selected_class_idx_1 as usize + 6],
-                    self.data.headers[self.selected_class_idx_2 as usize + 6]
+                    self.data.headers[self.selected_class_idx_2 as usize + 6],
+                    self.data.headers[self.selected_class_idx_1 as usize + 6]
                 )
             });
             Plot::new((self.selected_class_idx_1, self.selected_class_idx_2))

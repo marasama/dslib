@@ -1,17 +1,10 @@
-use dslr::dslib::csv_parser::{read_csv, Column};
-use std::env;
-use std::process::exit;
+use dslr::dslib::cli::{args, load};
+use dslr::dslib::csv_parser::Column;
 
 fn main() {
     // dataset_train.csv - Pandas ile karşılaştırma için istatistik doğrulaması
-    let arv: Vec<String> = env::args().collect();
-    let filename = if arv.len() > 1 {
-        &arv[1]
-    } else {
-        println!("Dosya bulunamadı!");
-        exit(1);
-    };
-    let data = read_csv::<f64>(filename, true).expect("CSV okunamadı");
+    let [path] = args("describe dataset_train.csv");
+    let data = load(&path);
 
     // Sütun indeksleri: Index=0, HogwartsHouse=1, ..., Arithmancy=6
     let col_names = &data.headers;

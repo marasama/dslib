@@ -1,28 +1,19 @@
-use dslr::dslib::csv_parser::{read_csv, Column, CsvData};
+use dslr::dslib::cli::{args, load_hogwarts};
+use dslr::dslib::csv_parser::{Column, CsvData};
 use eframe::egui;
-use egui_plot::{Bar, BarChart, Legend, Plot, PlotPoints, Points};
-use std::{collections::HashMap, env, process::exit};
+use egui_plot::{Bar, BarChart, Plot, PlotPoints, Points};
+use std::collections::HashMap;
 
 fn main() -> eframe::Result<()> {
-    let arv: Vec<String> = env::args().collect();
-    let filename = if arv.len() > 1 {
-        &arv[1]
-    } else {
-        println!("Dosya bulunamadı!");
-        exit(1);
-    };
-    //let data = csv_parser::read_csv::<f64>("dataset_test.csv", true).unwrap();
-    //let a: f32 = arv[1].parse::<f32>().unwrap();
-    //println!("{:?}", data.columns);
-
-    let columns = read_csv(filename, true).unwrap();
+    let [path] = args("pair_plot dataset_train.csv");
+    let columns = load_hogwarts(&path);
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default(),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Zort",
+        "Pair Plot",
         native_options,
         Box::new(|_cc| Ok(Box::new(LogisticRegression::new(columns)))),
     )
@@ -84,8 +75,8 @@ impl LogisticRegression {
                 } else {
                     GridCellData::ScatterPlot(draw_scatter_plot(
                         &data,
-                        feat_row,
-                        feat_col,
+                        feat_col, // x ekseni: sütun başlığı
+                        feat_row, // y ekseni: satır başlığı
                         &categories,
                     ))
                 };
@@ -148,7 +139,9 @@ fn draw_histogram(
     }
     for (class, score) in h.iter().zip(v) {
         if let Some(v) = data.get_mut(class) {
-            v.push(score);
+            if !score.is_nan() {
+                v.push(score);
+            }
         } else {
             panic!("There is a unclassified category in data!");
         }
@@ -156,7 +149,6 @@ fn draw_histogram(
 
     let seg_count = 10;
     let step_size = range / seg_count as f64;
-    //let bars: Vec<BarChart> = data
     categories
         .iter()
         .enumerate()
@@ -226,7 +218,7 @@ fn draw_scatter_plot(
             col_1
                 .iter()
                 .zip(col_2.iter().zip(classes.iter()))
-                .filter_map(|(a, (b, s))| if *s == *c { Some([*a, *b]) } else { None })
+                .filter_map(|(a, (b, s))| if *s == *c && !a.is_nan() && !b.is_nan() { Some([*a, *b]) } else { None })
                 .collect()
         })
         .collect()
@@ -237,11 +229,15 @@ impl eframe::App for LogisticRegression {
         egui::Panel::top("pair_plots")
             .resizable(false)
             .show(ui, |ctx| {
-                ctx.label("Pair Plot");
+                ctx.horizontal(|ui| {
+                    ui.label("Pair Plot");
+                    for (idx, house) in self.categories.iter().enumerate() {
+                        ui.colored_label(class_color(idx, 255), format!("■ {house}"));
+                    }
+                });
             });
         egui::CentralPanel::default().show(ui, |ctx| {
             let available = ctx.available_size();
-            println!("{:?}", available);
 
             let x_size = available.x / 14.0;
             let y_size = available.y / 15.0;
